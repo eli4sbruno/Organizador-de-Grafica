@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador de Processos - Gráfica Eficiente</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Warm Neutrals (Stone, Sky) -->
+    <!-- Application Structure Plan: A 3-tab SPA. 'Visão Geral' uses an interactive HTML-based flow diagram to show the project lifecycle. 'Setores' uses accordion cards to detail each business function (internal/outsourced) and includes a Chart.js donut to visualize management focus. 'Checklist' provides an interactive to-do list for the user's core (internal) responsibilities. This structure directly maps to the user's goal of "sectorizing" (Setores), understanding the "flow" (Visão Geral), and "organizing" (Checklist) their broker-based print shop model. -->
+    <!-- Visualization & Content Choices: 1. Process Flow (Report: Need for flow) -> Goal: Organize -> Viz: Interactive HTML/CSS Diagram (NOT SVG) -> Interaction: Click to show details -> Justification: Clearly visualizes the project path. 2. Sector Details (Report: Outsourced sectors) -> Goal: Inform/Sectorize -> Viz: HTML Accordion Cards -> Interaction: Click to expand/collapse -> Justification: Breaks down each function clearly. 3. Management Focus (Report: Internal marketing/mgmt) -> Goal: Inform (Synthesized) -> Viz: Chart.js Donut Chart -> Interaction: Tooltip -> Justification: Quantifies the user's central management role. 4. Mgmt Checklist (Report: Need to organize) -> Goal: Action -> Viz: Interactive HTML List -> Interaction: Click to check/uncheck -> Justification: Provides a practical tool for the user. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f5f5f4;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 280px;
+            max-height: 320px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 320px;
+                max-height: 350px;
+            }
+        }
+        .nav-button {
+            transition: all 0.3s ease;
+        }
+        .nav-button.active {
+            background-color: #0c4a6e;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .nav-button:not(.active):hover {
+            background-color: #f8fafc;
+        }
+        .flow-step {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .flow-step:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .flow-step.active {
+            border-color: #0369a1;
+            box-shadow: 0 0 0 3px rgba(3, 105, 161, 0.3);
+        }
+        .flow-arrow {
+            color: #9ca3af;
+            font-size: 2.5rem;
+            line-height: 1;
+        }
+        .sector-card-header {
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        .sector-card-header:hover {
+            background-color: #f4f4f5;
+        }
+        .sector-card-header .chevron {
+            transition: transform 0.3s ease;
+        }
+        .sector-card-header.expanded .chevron {
+            transform: rotate(180deg);
+        }
+        .checklist-item {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .checklist-item:hover {
+            background-color: #f8fafc;
+        }
+        .checklist-item .checkbox-icon {
+            transition: all 0.3s ease;
+        }
+        .checklist-item.checked .checkbox-icon {
+            background-color: #0369a1;
+            border-color: #0369a1;
+            color: white;
+        }
+        .checklist-item.checked .checklist-text {
+            text-decoration: line-through;
+            color: #71717a;
+        }
+    </style>
+</head>
+<body class="text-stone-800">
+
+    <div class="container mx-auto max-w-7xl px-4 py-8 md:py-12">
+
+        <header class="text-center mb-8 md:mb-12">
+            <h1 class="text-3xl md:text-4xl font-bold text-sky-800">Organizador de Gráfica</h1>
+            <p class="text-lg text-stone-600 mt-2">Uma visão prática para setorizar seu negócio de gráfica broker.</p>
+        </header>
+
+        <nav class="flex justify-center gap-2 md:gap-4 mb-8 md:mb-12 flex-wrap">
+            <button id="nav-flow" class="nav-button active py-2 px-4 md:py-3 md:px-6 rounded-lg font-semibold bg-white shadow-sm border border-stone-200">
+                1. Visão Geral (Fluxo)
+            </button>
+            <button id="nav-sectors" class="nav-button py-2 px-4 md:py-3 md:px-6 rounded-lg font-semibold bg-white shadow-sm border border-stone-200">
+                2. Setores (Detalhes)
+            </button>
+            <button id="nav-checklist" class="nav-button py-2 px-4 md:py-3 md:px-6 rounded-lg font-semibold bg-white shadow-sm border border-stone-200">
+                3. Checklist de Gestão
+            </button>
+        </nav>
+
+        <main>
+            <!-- ======================= -->
+            <!-- 1. PAINEL DE FLUXO       -->
+            <!-- ======================= -->
+            <section id="content-flow" class="page-content">
+                <div class="text-center mb-8 max-w-3xl mx-auto">
+                    <h2 class="text-2xl font-semibold text-stone-800 mb-2">Fluxo de Pedido</h2>
+                    <p class="text-stone-600">
+                        Esta é a jornada típica de um pedido, desde o primeiro contato até a entrega. Clique em cada etapa para ver quem é o responsável e quais são os pontos-chave. O seu papel como gestor é garantir que a transição entre cada etapa seja suave.
+                    </p>
+                </div>
+
+                <div class="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-2 flex-wrap mb-8">
+                    
+                    <div id="step-marketing" data-step="marketing" class="flow-step bg-white p-4 rounded-lg shadow-md border-2 border-transparent w-60 text-center">
+                        <span class="text-sm font-semibold uppercase text-sky-700">Interno</span>
+                        <h3 class="text-lg font-semibold text-stone-800">Marketing</h3>
+                        <p class="text-sm text-stone-500">(Geração de Leads)</p>
+                    </div>
+                    
+                    <div class="flow-arrow hidden md:block">→</div>
+                    <div class="flow-arrow block md:hidden">↓</div>
+
+                    <div id="step-vendas" data-step="vendas" class="flow-step bg-white p-4 rounded-lg shadow-md border-2 border-transparent w-60 text-center">
+                        <span class="text-sm font-semibold uppercase text-amber-700">Terceirizado</span>
+                        <h3 class="text-lg font-semibold text-stone-800">Vendas</h3>
+                        <p class="text-sm text-stone-500">(Fechamento)</p>
+                    </div>
+                    
+                    <div class="flow-arrow hidden md:block">→</div>
+                    <div class="flow-arrow block md:hidden">↓</div>
+
+                    <div id="step-design" data-step="design" class="flow-step bg-white p-4 rounded-lg shadow-md border-2 border-transparent w-60 text-center">
+                        <span class="text-sm font-semibold uppercase text-amber-700">Terceirizado</span>
+                        <h3 class="text-lg font-semibold text-stone-800">Design</h3>
+                        <p class="text-sm text-stone-500">(Criação/Aprovação)</p>
+                    </div>
+                    
+                    <div class="flow-arrow hidden md:block">→</div>
+                    <div class="flow-arrow block md:hidden">↓</div>
+                    
+                    <div id="step-producao" data-step="producao" class="flow-step bg-white p-4 rounded-lg shadow-md border-2 border-transparent w-60 text-center">
+                        <span class="text-sm font-semibold uppercase text-amber-700">Terceirizado</span>
+                        <h3 class="text-lg font-semibold text-stone-800">Produção</h3>
+                        <p class="text-sm text-stone-500">(Impressão/Acab.)</p>
+                    </div>
+                </div>
+
+                <div id="flow-details-container" class="bg-white p-6 rounded-lg shadow-lg max-w-3xl mx-auto min-h-[150px]">
+                    <h3 id="flow-detail-title" class="text-xl font-semibold text-sky-800 mb-2">Clique em uma etapa</h3>
+                    <div id="flow-detail-content" class="text-stone-700">
+                        <p>Selecione uma das caixas acima para ver os detalhes da responsabilidade, funções e pontos de atenção de cada etapa do processo.</p>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- ======================= -->
+            <!-- 2. PAINEL DE SETORES    -->
+            <!-- ======================= -->
+            <section id="content-sectors" class="page-content hidden">
+                <div class="text-center mb-8 max-w-3xl mx-auto">
+                    <h2 class="text-2xl font-semibold text-stone-800 mb-2">Setores e Responsabilidades</h2>
+                    <p class="text-stone-600">
+                        Aqui detalhamos cada "setor" da sua empresa. Note que a maioria é terceirizada, tornando seu papel de <span class="font-bold text-sky-700">Gestor e Coordenador</span> o núcleo central do negócio. Use os cartões abaixo para expandir e ver os detalhes.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <div class="bg-white rounded-lg shadow-lg overflow-hidden border border-stone-200">
+                        <div class="sector-card-header p-5 flex justify-between items-center" data-target="sector-core">
+                            <div>
+                                <h3 class="text-xl font-semibold text-sky-800">Gestão e Marketing (Interno)</h3>
+                                <p class="text-stone-500">O núcleo do seu negócio (Você).</p>
+                            </div>
+                            <span class="chevron text-2xl text-stone-500">↓</span>
+                        </div>
+                        <div id="sector-core" class="sector-card-details hidden p-5 border-t border-stone-200">
+                            <h4 class="font-semibold mb-2 text-stone-700">Funções Chave:</h4>
+                            <ul class="list-disc list-inside text-stone-600 space-y-1 mb-4">
+                                <li>Definição de Estratégia e Metas</li>
+                                <li>Marketing Digital e Geração de Leads</li>
+                                <li>Gestão de Parceiros (Vendas, Design, Produção)</li>
+                                <li>Controle de Qualidade e Prazos</li>
+                                <li>Gestão Financeira (Orçamentos, Faturamento)</li>
+                            </ul>
+                            <h4 class="font-semibold mb-2 text-stone-700">Foco de Gestão (Exemplo):</h4>
+                            <p class="text-sm text-stone-500 mb-3">O gráfico abaixo ilustra onde seu tempo como gestor deve ser alocado, equilibrando a supervisão dos parceiros e a execução do marketing.</p>
+                            <div class="chart-container">
+                                <canvas id="managementChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-lg shadow-lg overflow-hidden border border-stone-200">
+                        <div class="sector-card-header p-5 flex justify-between items-center" data-target="sector-vendas">
+                            <div>
+                                <h3 class="text-xl font-semibold text-amber-700">Vendas (Terceirizado)</h3>
+                                <p class="text-stone-500">Parceiro focado em fechar negócios.</p>
+                            </div>
+                            <span class="chevron text-2xl text-stone-500">↓</span>
+                        </div>
+                        <div id="sector-vendas" class="sector-card-details hidden p-5 border-t border-stone-200">
+                            <h4 class="font-semibold mb-2 text-stone-700">Funções Chave:</h4>
+                            <ul class="list-disc list-inside text-stone-600 space-y-1 mb-4">
+                                <li>Atendimento e Qualificação dos leads (do Marketing)</li>
+                                <li>Elaboração de Orçamentos (com base nos custos da Produção)</li>
+                                <li>Negociação e Fechamento de Vendas</li>
+                                <li>Manutenção do Relacionamento com Cliente (CRM)</li>
+                            </ul>
+                            <h4 class="font-semibold mb-2 text-stone-700">Seu Papel (Gestor):</h4>
+                            <ul class="list-disc list-inside text-stone-600 space-y-1">
+                                <li>Fornecer leads qualificados.</li>
+                                <li>Definir metas e comissões claras.</li>
+                                <li>Monitorar pipeline de vendas e taxas de conversão.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-lg shadow-lg overflow-hidden border border-stone-200">
+                        <div class="sector-card-header p-5 flex justify-between items-center" data-target="sector-design">
+                            <div>
+                                <h3 class="text-xl font-semibold text-amber-700">Design (Terceirizado)</h3>
+                                <p class="text-stone-500">Parceiros criativos e de pré-impressão.</p>
+                            </div>
+                            <span class="chevron text-2xl text-stone-500">↓</span>
+                        </div>
+                        <div id="sector-design" class="sector-card-details hidden p-5 border-t border-stone-200">
+                            <h4 class="font-semibold mb-2 text-stone-700">Funções Chave:</h4>
+                            <ul class="list-disc list-inside text-stone-600 space-y-1 mb-4">
+                                <li>Criação de arte (do zero ou ajuste do cliente)</li>
+                                <li>Fechamento de arquivo (Pré-impressão)</li>
+                                <li>Gestão de aprovações com o cliente</li>
+                                <li>Garantir que os arquivos sigam os padrões da Produção.</li>
+                            </ul>
+                            <h4 class="font-semibold mb-2 text-stone-700">Seu Papel (Gestor):</h4>
+                            <ul class="list-disc list-inside text-stone-600 space-y-1">
+                                <li>Fazer a "ponte" entre Vendas, Cliente e Design.</li>
+                                <li>Garantir que o briefing está claro.</li>
+                                <li>Controlar prazos de criação e aprovação.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-lg shadow-lg overflow-hidden border border-stone-200">
+                        <div class="sector-card-header p-5 flex justify-between items-center" data-target="sector-producao">
+                            <div>
+                                <h3 class="text-xl font-semibold text-amber-700">Produção (Terceirizado)</h3>
+                                <p class="text-stone-500">Fornecedores (Gráficas parceiras).</p>
+                            </div>
+                            <span class="chevron text-2xl text-stone-500">↓</span>
+                        </div>
+                        <div id="sector-producao" class="sector-card-details hidden p-5 border-t border-stone-200">
+                            <h4 class="font-semibold mb-2 text-stone-700">Funções Chave:</h4>
+                            <ul class="list-disc list-inside text-stone-600 space-y-1 mb-4">
+                                <li>Impressão (Digital, Offset, etc.)</li>
+                                <li>Acabamentos (Corte, Verniz, Dobra)</li>
+                                <li>Embalagem e Logística (Entrega)</li>
+                            </ul>
+                            <h4 class="font-semibold mb-2 text-stone-700">Seu Papel (Gestor):</h4>
+                            <ul class="list-disc list-inside text-stone-600 space-y-1">
+                                <li>Manter um cadastro de fornecedores confiáveis.</li>
+                                <li>Negociar custos e prazos.</li>
+                                <li>Enviar arquivos corretos (do Design).</li>
+                                <li class="font-bold">Fazer o Controle de Qualidade antes da entrega ao cliente.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- ========================== -->
+            <!-- 3. PAINEL DE CHECKLIST     -->
+            <!-- ========================== -->
+            <section id="content-checklist" class="page-content hidden">
+                <div class="text-center mb-8 max-w-3xl mx-auto">
+                    <h2 class="text-2xl font-semibold text-stone-800 mb-2">Checklist de Gestão (Seu Papel)</h2>
+                    <p class="text-stone-600">
+                        Como gestor central, seu sucesso depende de manter todas as partes terceirizadas alinhadas. Use este checklist interativo como um guia para suas atividades recorrentes (semanais ou mensais).
+                    </p>
+                </div>
+
+                <div class="bg-white p-6 md:p-8 rounded-lg shadow-lg max-w-3xl mx-auto">
+                    
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold text-sky-700 border-b border-stone-200 pb-2 mb-3">Marketing (Execução)</h3>
+                        <ul class="space-y-2" data-list="marketing">
+                            <li class="checklist-item flex items-center p-2 rounded-md">
+                                <span class="checkbox-icon flex items-center justify-center w-5 h-5 border-2 border-stone-300 rounded-md mr-3 text-white">✓</span>
+                                <span class="checklist-text text-stone-700">Planejar próxima campanha de e-mail/mídia social.</span>
+                            </li>
+                            <li class="checklist-item flex items-center p-2 rounded-md">
+                                <span class="checkbox-icon flex items-center justify-center w-5 h-5 border-2 border-stone-300 rounded-md mr-3 text-white">✓</span>
+                                <span class="checklist-text text-stone-700">Analisar métricas de leads da última semana.</span>
+                            </li>
+                            <li class="checklist-item flex items-center p-2 rounded-md">
+                                <span class="checkbox-icon flex items-center justify-center w-5 h-5 border-2 border-stone-300 rounded-md mr-3 text-white">✓</span>
+                                <span class="checklist-text text-stone-700">Atualizar portfólio no site/redes sociais.</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold text-amber-700 border-b border-stone-200 pb-2 mb-3">Gestão de Vendas (Supervisão)</h3>
+                        <ul class="space-y-2" data-list="vendas">
+                            <li class="checklist-item flex items-center p-2 rounded-md">
+                                <span class="checkbox-icon flex items-center justify-center w-5 h-5 border-2 border-stone-300 rounded-md mr-3 text-white">✓</span>
+                                <span class="checklist-text text-stone-700">Reunião de alinhamento com vendedor terceirizado.</span>
+                            </li>
+                            <li class="checklist-item flex items-center p-2 rounded-md">
+                                <span class="checkbox-icon flex items-center justify-center w-5 h-5 border-2 border-stone-300 rounded-md mr-3 text-white">✓</span>
+                                <span class="checklist-text text-stone-700">Revisar pipeline e funil de vendas.</span>
+                            </li>
+                            <li class="checklist-item flex items-center p-2 rounded-md">
+                                <span class="checkbox-icon flex items-center justify-center w-5 h-5 border-2 border-stone-300 rounded-md mr-3 text-white">✓</span>
+                                <span class="checklist-text text-stone-700">Ajustar tabela de preços/custos para orçamentos.</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold text-amber-700 border-b border-stone-200 pb-2 mb-3">Gestão de Produção/Design (Supervisão)</h3>
+                        <ul class="space-y-2" data-list="producao">
+                            <li class="checklist-item flex items-center p-2 rounded-md">
+                                <span class="checkbox-icon flex items-center justify-center w-5 h-5 border-2 border-stone-300 rounded-md mr-3 text-white">✓</span>
+                                <span class="checklist-text text-stone-700">Verificar status de todos os pedidos em andamento.</span>
+                            </li>
+                            <li class="checklist-item flex items-center p-2 rounded-md">
+                                <span class="checkbox-icon flex items-center justify-center w-5 h-5 border-2 border-stone-300 rounded-md mr-3 text-white">✓</span>
+                                <span class="checklist-text text-stone-700">Fazer controle de qualidade de um item a ser entregue.</span>
+                            </li>
+                            <li class="checklist-item flex items-center p-2 rounded-md">
+                                <span class="checkbox-icon flex items-center justify-center w-5 h-5 border-2 border-stone-300 rounded-md mr-3 text-white">✓</span>
+                                <span class="checklist-text text-stone-700">Coletar feedback de designers sobre briefings.</span>
+                            </li>
+                            <li class="checklist-item flex items-center p-2 rounded-md">
+                                <span class="checkbox-icon flex items-center justify-center w-5 h-5 border-2 border-stone-300 rounded-md mr-3 text-white">✓</span>
+                                <span class="checklist-text text-stone-700">Pesquisar/Homologar novo fornecedor de produção.</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const navButtons = {
+                flow: document.getElementById('nav-flow'),
+                sectors: document.getElementById('nav-sectors'),
+                checklist: document.getElementById('nav-checklist'),
+            };
+
+            const contentPages = {
+                flow: document.getElementById('content-flow'),
+                sectors: document.getElementById('content-sectors'),
+                checklist: document.getElementById('content-checklist'),
+            };
+
+            const flowSteps = document.querySelectorAll('.flow-step');
+            const flowDetailContainer = document.getElementById('flow-details-container');
+            const flowDetailTitle = document.getElementById('flow-detail-title');
+            const flowDetailContent = document.getElementById('flow-detail-content');
+
+            const sectorHeaders = document.querySelectorAll('.sector-card-header');
+            const checklistItems = document.querySelectorAll('.checklist-item');
+
+            const flowDetailsData = {
+                marketing: {
+                    title: "1. Marketing (Interno)",
+                    content: `
+                        <p><strong>Responsável:</strong> Você.</p>
+                        <p><strong>Função:</strong> Atrair clientes e gerar oportunidades (leads).</p>
+                        <strong class="block mt-2">Pontos de Atenção:</strong>
+                        <ul class="list-disc list-inside">
+                            <li>Qualidade do lead: O lead gerado tem perfil de compra?</li>
+                            <li>Custo por Lead (CPL): O investimento está valendo a pena?</li>
+                            <li>Transição: Como esse lead é entregue para Vendas? (Sistema, e-mail?)</li>
+                        </ul>
+                    `
+                },
+                vendas: {
+                    title: "2. Vendas (Terceirizado)",
+                    content: `
+                        <p><strong>Responsável:</strong> Vendedor/Equipe Parceira.</p>
+                        <p><strong>Função:</strong> Converter os leads do marketing em pedidos pagos.</p>
+                        <strong class="block mt-2">Pontos de Atenção:</strong>
+                        <ul class="list-disc list-inside">
+                            <li>Velocidade de Atendimento: O lead está sendo contatado rapidamente?</li>
+                            <li>Taxa de Conversão: Quantos leads viram clientes?</li>
+                            <li>Briefing: A venda está alinhada com o que pode ser entregue?</li>
+                        </ul>
+                    `
+                },
+                design: {
+                    title: "3. Design (Terceirizado)",
+                    content: `
+                        <p><strong>Responsável:</strong> Designer/Agência Parceira.</p>
+                        <p><strong>Função:</strong> Criar a arte e fechar o arquivo para impressão.</p>
+                        <strong class="block mt-2">Pontos de Atenção:</strong>
+                        <ul class="list-disc list-inside">
+                            <li>Aprovação do Cliente: O processo de aprovação é ágil?</li>
+                            <li>Padrões Técnicos: O arquivo está 100% correto para a gráfica (sangria, cores)?</li>
+                            <li>Prazo: O design está sendo um gargalo no prazo total?</li>
+                        </ul>
+                    `
+                },
+                producao: {
+                    title: "4. Produção (Terceirizado)",
+                    content: `
+                        <p><strong>Responsável:</strong> Gráfica/Fornecedor Parceiro.</p>
+                        <p><strong>Função:</strong> Imprimir, finalizar e (às vezes) entregar o material.</p>
+                        <strong class="block mt-2">Pontos de Atenção:</strong>
+                        <ul class="list-disc list-inside">
+                            <li class="font-bold">Controle de Qualidade: Você DEVE checar o material antes do cliente.</li>
+                            <li>Cumprimento de Prazo: O fornecedor é confiável?</li>
+                            <li>Custo: O preço está competitivo para garantir sua margem?</li>
+                        </ul>
+                    `
+                }
+            };
+
+            function showPage(pageId) {
+                Object.values(contentPages).forEach(page => page.classList.add('hidden'));
+                contentPages[pageId].classList.remove('hidden');
+
+                Object.values(navButtons).forEach(button => button.classList.remove('active'));
+                navButtons[pageId].classList.add('active');
+            }
+
+            navButtons.flow.addEventListener('click', () => showPage('flow'));
+            navButtons.sectors.addEventListener('click', () => showPage('sectors'));
+            navButtons.checklist.addEventListener('click', () => showPage('checklist'));
+
+            flowSteps.forEach(step => {
+                step.addEventListener('click', () => {
+                    const stepId = step.dataset.step;
+                    const details = flowDetailsData[stepId];
+
+                    flowSteps.forEach(s => s.classList.remove('active'));
+                    step.classList.add('active');
+                    
+                    flowDetailTitle.textContent = details.title;
+                    flowDetailContent.innerHTML = details.content;
+                });
+            });
+
+            sectorHeaders.forEach(header => {
+                header.addEventListener('click', () => {
+                    const targetId = header.dataset.target;
+                    const targetContent = document.getElementById(targetId);
+                    
+                    targetContent.classList.toggle('hidden');
+                    header.classList.toggle('expanded');
+                });
+            });
+
+            checklistItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    item.classList.toggle('checked');
+                    const isChecked = item.classList.contains('checked');
+                    item.setAttribute('data-checked', isChecked);
+                });
+            });
+
+            function renderManagementChart() {
+                const ctx = document.getElementById('managementChart').getContext('2d');
+                if (window.managementChartInstance) {
+                    window.managementChartInstance.destroy();
+                }
+                window.managementChartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Gestão de Vendas', 'Gestão de Design', 'Gestão de Produção', 'Marketing (Interno)'],
+                        datasets: [{
+                            label: 'Foco de Gestão',
+                            data: [30, 20, 35, 15],
+                            backgroundColor: [
+                                'rgba(217, 119, 6, 0.8)',
+                                'rgba(202, 138, 4, 0.8)',
+                                'rgba(161, 98, 7, 0.8)',
+                                'rgba(2, 132, 199, 0.8)'
+                            ],
+                            borderColor: [
+                                'rgba(217, 119, 6, 1)',
+                                'rgba(202, 138, 4, 1)',
+                                'rgba(161, 98, 7, 1)',
+                                'rgba(2, 132, 199, 1)'
+                            ],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    font: {
+                                        family: 'Inter',
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        let label = context.label || '';
+                                        if (label) {
+                                            label += ': ';
+                                        }
+                                        if (context.parsed !== null) {
+                                            label += context.parsed + '% do seu tempo';
+                                        }
+                                        return label;
+                                    }
+                                },
+                                bodyFont: {
+                                    family: 'Inter',
+                                },
+                                titleFont: {
+                                    family: 'Inter',
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            renderManagementChart();
+            showPage('flow');
+            
+            if (flowSteps.length > 0) {
+                flowSteps[0].click();
+            }
+        });
+    </script>
+</body>
+</html>
